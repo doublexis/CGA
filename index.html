@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Shop smartphones, smartwatches, audio, power banks and everyday tech at Culture Gadgets and Accessories. Enquire and order directly on WhatsApp."
+    />
+    <meta name="theme-color" content="#10130f" />
+    <title>Culture Gadgets &amp; Accessories: Tech, thoughtfully chosen.</title>
+    <link rel="icon" type="image/png" href="./src/assets/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/styles.css" />
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body>
+    <div class="announcement">
+      <span class="announcement-dot"></span>
+      Premium technology. Made accessible.
+      <a href="#order">Find your next favourite <span aria-hidden="true">↗</span></a>
+    </div>
+
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="Culture Gadgets & Accessories home">
+        <img src="./src/assets/logo.jpeg" alt="" />
+        <span class="brand-name">CULTURE<span>GADGETS &amp; ACCESSORIES</span></span>
+      </a>
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <a href="#shop">Shop all</a>
+        <a href="#shop" data-nav-category="Smartphones">Smartphones</a>
+        <a href="#shop" data-nav-category="Audio">Audio</a>
+        <a href="#about">Our story</a>
+      </nav>
+      <a class="header-cta" href="#order">Make an enquiry <span aria-hidden="true">↗</span></a>
+      <button class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">
+        <span></span><span></span>
+      </button>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-glow"></div>
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> SMARTPHONES · AUDIO · EVERYDAY TECH</div>
+          <h1 id="hero-title">Smart tech for<br />the way you <em>live.</em></h1>
+          <p>
+            Explore smartphones, wearables, audio and essential accessories from
+            brands you know. Our team is here to help you choose with confidence.
+          </p>
+          <div class="hero-actions">
+            <a class="button button-green" href="#shop">Explore the collection <span aria-hidden="true">↗</span></a>
+            <a class="text-link" href="#order">Talk to us <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="hero-proof">
+            <span class="proof-icon" aria-hidden="true">✳</span>
+            <span>Thoughtful finds. Straightforward shopping.</span>
+          </div>
+        </div>
+        <div class="hero-art" aria-label="A selection of Culture gadgets">
+          <div class="hero-art-image">
+            <img src="./src/assets/logo.jpeg" alt="Culture: Premium technology, made accessible" />
+          </div>
+          <div class="float-card float-card-watch">
+            <span class="float-icon">◷</span>
+            <span>Everyday<br /><strong>upgraded.</strong></span>
+          </div>
+          <div class="float-card float-card-audio">
+            <span class="float-icon">♫</span>
+            <span>Good things<br /><strong>sound better.</strong></span>
+          </div>
+          <span class="hero-index">CULTURE / 001</span>
+        </div>
+        <div class="hero-bottom">
+          <span>TECH THAT FITS YOUR LIFE</span>
+          <a href="#shop">SCROLL TO EXPLORE <span aria-hidden="true">↓</span></a>
+          <span>EST. FOR THE CURIOUS</span>
+        </div>
+      </section>
+
+      <section class="benefits" aria-label="Shopping with Culture">
+        <div><span class="benefit-mark">✳</span><span>Gadgets for everyday life</span></div>
+        <div><span class="benefit-mark">↗</span><span>Ask us before you buy</span></div>
+        <div><span class="benefit-mark">◎</span><span>Easy WhatsApp ordering</span></div>
+        <div><span class="benefit-mark">✦</span><span>Find something you’ll love</span></div>
+      </section>
+
+      <section class="shop-section section-wrap" id="shop">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> THE GOOD STUFF</div>
+            <h2>Find your <em>thing.</em></h2>
+          </div>
+          <p>From little everyday upgrades to your next big thing.<br />Take a look around.</p>
+        </div>
+        <div class="category-bar" role="group" aria-label="Filter products by category">
+          <button type="button" class="category-chip is-active" data-filter="All">Everything <span data-count="All"></span></button>
+          <button type="button" class="category-chip" data-filter="Smartphones">Smartphones <span data-count="Smartphones"></span></button>
+          <button type="button" class="category-chip" data-filter="Audio">Audio <span data-count="Audio"></span></button>
+          <button type="button" class="category-chip" data-filter="Smartwatches">Smartwatches <span data-count="Smartwatches"></span></button>
+          <button type="button" class="category-chip" data-filter="Power banks">Power banks <span data-count="Power banks"></span></button>
+          <button type="button" class="category-chip" data-filter="Charging">Charging <span data-count="Charging"></span></button>
+          <button type="button" class="category-chip" data-filter="Accessories">Accessories <span data-count="Accessories"></span></button>
+        </div>
+        <div class="catalog-meta">
+          <span id="results-label">A few things we think you’ll love</span>
+          <span class="catalog-note">Want a particular model? <a href="#order">Ask us ↗</a></span>
+        </div>
+        <div class="product-grid" id="product-grid" aria-live="polite"></div>
+        <div class="catalog-footnote">
+          <span class="footnote-star">✳</span>
+          <span>Availability can change. Message us to check a product, model or colour before you order.</span>
+        </div>
+      </section>
+
+      <section class="story-section" id="about">
+        <div class="story-inner section-wrap">
+          <div class="story-mark" aria-hidden="true"><span>C</span><i></i></div>
+          <div class="story-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> A NOTE FROM CULTURE</div>
+            <h2>Technology should<br />feel a little more <em>human.</em></h2>
+            <p>
+              We’re Culture Gadgets and Accessories, bringing together useful
+              tech, everyday essentials and the little things that make life
+              easier. Find something you like, then talk to a real person before
+              you make it yours.
+            </p>
+            <a class="text-link" href="#order">Let’s find what you need <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="story-side">
+            <span class="story-side-number">01<span>/03</span></span>
+            <p>GOOD TECH.<br />GOOD ENERGY.<br /><em>GOOD PEOPLE.</em></p>
+            <span class="story-side-line"></span>
+            <span class="story-side-caption">CULTURE GADGETS &amp; ACCESSORIES LTD</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="order-section section-wrap" id="order">
+        <div class="order-intro">
+          <div class="eyebrow"><span class="eyebrow-line"></span> LET’S MAKE IT YOURS</div>
+          <h2>Your next great<br />find is <em>a message away.</em></h2>
+          <p>
+            Tell us what you’re looking for. We’ll open WhatsApp with your
+            request ready to send, with no checkout hoops, just a real conversation.
+          </p>
+          <div class="contact-details">
+            <a href="tel:+2348167983324"><span class="contact-icon">↗</span> +234 816 798 3324</a>
+            <a href="mailto:hyelkuzukumwada225231@gmail.com"><span class="contact-icon">✉</span> hyelkuzukumwada225231@gmail.com</a>
+          </div>
+          <div class="order-note"><span>✳</span> Your order isn’t placed until we confirm availability with you.</div>
+        </div>
+        <div class="order-card">
+          <div class="form-heading">
+            <span class="form-step">A QUICK ENQUIRY <span>01 / 03</span></span>
+            <h3>What can we help you find?</h3>
+          </div>
+          <form id="order-form">
+            <div class="field-row">
+              <label class="form-field">
+                <span>Your name</span>
+                <input name="name" type="text" autocomplete="name" placeholder="How should we address you?" required />
+              </label>
+              <label class="form-field">
+                <span>Quantity</span>
+                <input name="quantity" type="number" min="1" step="1" value="1" required />
+              </label>
+            </div>
+            <label class="form-field">
+              <span>What are you shopping for?</span>
+              <select name="category" id="order-category" required>
+                <option value="" selected disabled>Choose a category</option>
+                <option>Smartphones</option>
+                <option>Audio</option>
+                <option>Smartwatches</option>
+                <option>Power banks</option>
+                <option>Charging</option>
+                <option>Accessories</option>
+              </select>
+            </label>
+            <label class="form-field is-hidden" id="phone-model-field">
+              <span>Choose a phone model</span>
+              <select name="phoneModel" id="phone-model">
+                <option value="" selected disabled>Select a model</option>
+              </select>
+            </label>
+            <label class="form-field">
+              <span>What are you looking for?</span>
+              <input name="item" type="text" placeholder="e.g. wireless earbuds, a blue iPhone…" required />
+            </label>
+            <label class="form-field">
+              <span>Anything else? <small>Optional</small></span>
+              <textarea name="notes" rows="2" placeholder="Colour, budget or a question for us…"></textarea>
+            </label>
+            <button class="button button-green form-submit" type="submit">
+              Continue to WhatsApp <span aria-hidden="true">↗</span>
+            </button>
+            <p class="form-privacy"><span>↗</span> WhatsApp opens with your message. You can review it before sending.</p>
+          </form>
+        </div>
+      </section>
+
+      <section class="contact-strip">
+        <div class="section-wrap contact-strip-inner">
+          <div><span class="strip-orb">C</span><span>Looking for something specific?<strong>We’re always happy to help.</strong></span></div>
+          <a class="button button-light" href="#order">Tell us what you need <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-main section-wrap">
+        <a class="brand footer-brand" href="#" aria-label="Culture Gadgets & Accessories home">
+          <img src="./src/assets/logo.jpeg" alt="" />
+          <span class="brand-name">CULTURE<span>GADGETS &amp; ACCESSORIES</span></span>
+        </a>
+        <p>Premium technology.<br />Made accessible.</p>
+        <div class="footer-links">
+          <a href="#shop">Shop the collection</a>
+          <a href="#about">Our story</a>
+          <a href="#order">Contact &amp; enquiries</a>
+        </div>
+        <a class="footer-whatsapp" href="https://wa.me/2348167983324" target="_blank" rel="noreferrer">Say hello on WhatsApp <span>↗</span></a>
+      </div>
+      <div class="footer-bottom section-wrap">
+        <span>© <span id="year"></span> Culture Gadgets &amp; Accessories Ltd</span>
+        <span>Made for the love of good tech <i>✳</i></span>
+        <a href="mailto:hyelkuzukumwada225231@gmail.com">Get in touch</a>
+      </div>
+    </footer>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
