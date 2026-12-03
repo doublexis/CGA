@@ -1,4 +1,5 @@
 const product = (image, category, name, detail = "", badge = "") => ({
+  id: image,
   image: `${image}.jpeg`,
   category,
   name,
@@ -91,10 +92,11 @@ function renderProducts(category = "All") {
           <div class="product-info">
             <div>
               <span class="product-category">${product.category}</span>
-              ${product.name ? `<h3>${product.name}</h3>` : ""}
+              <h3>${product.name || `Ask us to identify this ${product.category.toLowerCase()}`}</h3>
               ${product.detail ? `<p>${product.detail}</p>` : ""}
+              <span class="product-price" data-price-for="${product.id}">Ask for price</span>
             </div>
-            <button class="product-ask" type="button" data-order-item="${product.name || `Help me identify this ${product.category.toLowerCase()}`}" data-order-category="${product.category}" aria-label="Ask about ${product.name || product.category}">↗</button>
+            <button class="product-ask" type="button" data-add-to-cart="${product.id}" aria-label="Add ${product.name || product.category} to cart">+</button>
           </div>
         </article>`;
       },
@@ -116,6 +118,11 @@ function renderProducts(category = "All") {
       window.setTimeout(() => document.querySelector('[name="name"]').focus(), 450);
     });
   });
+
+  grid.querySelectorAll("[data-add-to-cart]").forEach((button) => {
+    button.addEventListener("click", () => addToCart(button.dataset.addToCart));
+  });
+  updateDisplayedPrices();
 }
 
 for (const [category, element] of categoryCounts) {
@@ -142,7 +149,271 @@ document.querySelectorAll("[data-nav-category]").forEach((link) => {
   });
 });
 
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "";
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+const cartDialog = document.querySelector("#cart-dialog");
+const cartContent = document.querySelector("#cart-content");
+const cartCount = document.querySelector("#cart-count");
+const checkoutFields = document.querySelector("#checkout-fields");
+const checkoutNote = document.querySelector("#checkout-note");
+const checkoutButton = document.querySelector("#cart-checkout");
+const checkoutSubmit = document.querySelector("#checkout-submit");
+const cartActions = document.querySelector("#cart-actions");
+const checkoutActions = document.querySelector("#checkout-actions");
+const prices = new Map();
+let cart = loadCart();
+let receipt = null;
+let paymentBusy = false;
+
+function loadCart() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("culture-cart") || "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((entry) =>
+      products.some((item) => item.id === entry.id) &&
+      Number.isInteger(entry.quantity) &&
+      entry.quantity > 0 &&
+      entry.quantity <= 20,
+    );
+  } catch {
+    return [];
+  }
+}
+
+function persistCart() {
+  localStorage.setItem("culture-cart", JSON.stringify(cart));
+}
+
+function addToCart(id) {
+  const existing = cart.find((entry) => entry.id === id);
+  if (existing) existing.quantity = Math.min(existing.quantity + 1, 20);
+  else cart.push({ id, quantity: 1 });
+  persistCart();
+  renderCart();
+  showToast("Added to your cart.");
+}
+
+function updateDisplayedPrices() {
+  document.querySelectorAll("[data-price-for]").forEach((element) => {
+    const amount = prices.get(element.dataset.priceFor);
+    element.textContent = amount === undefined ? "Ask for price" : formatMoney(amount);
+  });
+}
+
+function formatMoney(amount) {
+  return new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+function cartItems() {
+  return cart.map((entry) => ({
+    ...products.find((item) => item.id === entry.id),
+    quantity: entry.quantity,
+  }));
+}
+
+function renderCart() {
+  cartCount.textContent = String(cart.reduce((sum, item) => sum + item.quantity, 0));
+  if (receipt) {
+    cartContent.innerHTML = `<div class="cart-empty"><strong>Payment confirmed</strong><p>Order reference: <code>${escapeHtml(receipt.reference)}</code></p><p>Keep this reference if you contact us about your order.</p></div>`;
+    document.querySelector("#cart-whatsapp").textContent = "Continue on WhatsApp";
+    document.querySelector("#cart-whatsapp").dataset.receipt = "true";
+    document.querySelector("#cart-checkout").classList.add("is-hidden");
+    checkoutNote.textContent = "";
+    return;
+  }
+  document.querySelector("#cart-whatsapp").textContent = "Ask about this cart on WhatsApp ↗";
+  delete document.querySelector("#cart-whatsapp").dataset.receipt;
+  document.querySelector("#cart-checkout").classList.remove("is-hidden");
+  if (!cart.length) {
+    cartContent.innerHTML = '<div class="cart-empty">Your cart is empty. Add a few items from the collection.</div>';
+    checkoutButton.disabled = true;
+    checkoutSubmit.disabled = true;
+    checkoutNote.textContent = "Add items first. You can ask about their availability and prices on WhatsApp.";
+    return;
+  }
+  cartContent.innerHTML = `<ul class="cart-items">${cartItems().map((item) => `
+    <li class="cart-item">
+      <img src="${productImageUrls[`./assets/${item.image}`]}" alt="" />
+      <div class="cart-item-info">
+        <strong>${escapeHtml(item.name || `Unidentified ${item.category.toLowerCase()} item`)}</strong>
+        <span>${prices.has(item.id) ? formatMoney(prices.get(item.id)) : "Ask for price"}</span>
+        <div class="quantity-control" aria-label="Quantity for ${escapeHtml(item.name || item.category)}">
+          <button type="button" data-quantity-id="${item.id}" data-change="-1" aria-label="Decrease quantity">−</button>
+          <span>${item.quantity}</span>
+          <button type="button" data-quantity-id="${item.id}" data-change="1" aria-label="Increase quantity">+</button>
+          <button type="button" class="remove-item" data-remove-id="${item.id}">Remove</button>
+        </div>
+      </div>
+    </li>`).join("")}</ul>`;
+  cartContent.querySelectorAll("[data-quantity-id]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const item = cart.find((entry) => entry.id === button.dataset.quantityId);
+      if (!item) return;
+      item.quantity += Number(button.dataset.change);
+      if (item.quantity <= 0) cart = cart.filter((entry) => entry.id !== item.id);
+      else item.quantity = Math.min(item.quantity, 20);
+      persistCart();
+      renderCart();
+    });
+  });
+  cartContent.querySelectorAll("[data-remove-id]").forEach((button) => {
+    button.addEventListener("click", () => {
+      cart = cart.filter((entry) => entry.id !== button.dataset.removeId);
+      persistCart();
+      renderCart();
+    });
+  });
+  const priced = cart.every((item) => prices.has(item.id));
+  const total = cart.reduce((sum, item) => sum + (prices.get(item.id) || 0) * item.quantity, 0);
+  cartContent.insertAdjacentHTML("beforeend", priced
+    ? `<div class="cart-total"><span>Total</span><strong>${formatMoney(total)}</strong></div>`
+    : '<div class="cart-total"><span>Total</span><strong>Price on request</strong></div>');
+  checkoutButton.disabled = !priced || !supabaseUrl || !supabaseAnonKey || paymentBusy;
+  checkoutSubmit.disabled = !priced || !supabaseUrl || !supabaseAnonKey || paymentBusy;
+  checkoutNote.textContent = !supabaseUrl || !supabaseAnonKey
+    ? "Online checkout will be available once the Supabase public URL and anon key are configured."
+    : !priced
+      ? "Online checkout is unavailable until every selected item has a price."
+      : "Prices are confirmed from the store catalogue before payment.";
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character]);
+}
+
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add("is-visible");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 4000);
+}
+
+async function loadPrices() {
+  if (!supabaseUrl || !supabaseAnonKey) return;
+  const response = await fetch(
+    `${supabaseUrl}/rest/v1/products?select=id,price&active=eq.true`,
+    { headers: { apikey: supabaseAnonKey } },
+  );
+  if (!response.ok) throw new Error(`Could not load catalogue prices (${response.status}).`);
+  const catalogue = await response.json();
+  for (const product of catalogue) {
+    if (Number.isFinite(Number(product.price)) && product.price !== null && Number(product.price) > 0) {
+      prices.set(product.id, Number(product.price));
+    }
+  }
+  updateDisplayedPrices();
+  renderCart();
+}
+
+document.querySelector("#cart-trigger").addEventListener("click", () => {
+  renderCart();
+  cartDialog.showModal();
+});
+document.querySelector("#cart-close").addEventListener("click", () => cartDialog.close());
+cartDialog.addEventListener("click", (event) => {
+  if (event.target === cartDialog) cartDialog.close();
+});
+document.querySelector("#cart-whatsapp").addEventListener("click", () => {
+  const lines = receipt
+    ? [
+        `Hi Culture Gadgets & Accessories! I have paid for order ${receipt.reference}.`,
+        "",
+        ...receipt.items.map((item) => `• ${item.name} — quantity ${item.quantity}`),
+        "",
+        "Please help me with the next steps.",
+      ]
+    : [
+        "Hi Culture Gadgets & Accessories! Please help me with the items in my cart:",
+        "",
+        ...cartItems().map((item) => `• ${item.name || `Unidentified ${item.category.toLowerCase()} item`} — quantity ${item.quantity}`),
+        "",
+        "Please confirm availability and current prices. Thank you!",
+      ];
+  window.open(`https://wa.me/2348167983324?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener,noreferrer");
+});
+checkoutButton.addEventListener("click", () => {
+  checkoutFields.classList.remove("is-hidden");
+  cartActions.classList.add("is-hidden");
+  checkoutActions.classList.remove("is-hidden");
+  document.querySelector("#checkout-name").focus();
+});
+document.querySelector("#checkout-back").addEventListener("click", () => {
+  checkoutFields.classList.add("is-hidden");
+  checkoutActions.classList.add("is-hidden");
+  cartActions.classList.remove("is-hidden");
+});
+checkoutSubmit.addEventListener("click", async () => {
+  const fields = ["checkout-name", "checkout-email", "checkout-phone"].map((id) => document.querySelector(`#${id}`));
+  if (!fields.every((field) => field.reportValidity()) || !cart.length || paymentBusy) return;
+  paymentBusy = true;
+  checkoutSubmit.disabled = true;
+  checkoutSubmit.textContent = "Preparing secure checkout…";
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/create-payment`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: supabaseAnonKey,
+      },
+      body: JSON.stringify({
+        items: cart.map(({ id, quantity }) => ({ id, quantity })),
+        customer: { name: fields[0].value.trim(), email: fields[1].value.trim(), phone: fields[2].value.trim() },
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.checkoutUrl) throw new Error(result.error || "Unable to start checkout.");
+    window.location.assign(result.checkoutUrl);
+  } catch (error) {
+    showToast(error.message || "Unable to start checkout. Please try again.");
+    paymentBusy = false;
+    renderCart();
+  }
+});
+
+async function handlePaymentReturn() {
+  const query = new URLSearchParams(window.location.search);
+  const transactionId = query.get("transaction_id");
+  const reference = query.get("tx_ref");
+  if (!transactionId || !reference) return;
+  window.history.replaceState({}, "", window.location.pathname);
+  if (!supabaseUrl || !supabaseAnonKey) {
+    showToast("We could not verify the payment. Please contact us with your payment reference.");
+    return;
+  }
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/verify-payment`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: supabaseAnonKey,
+      },
+      body: JSON.stringify({ transactionId, reference }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.paid) throw new Error(result.error || "Payment could not be verified.");
+    receipt = { reference: result.reference, items: result.items };
+    cart = [];
+    persistCart();
+    renderCart();
+    cartDialog.showModal();
+  } catch (error) {
+    showToast(`${error.message} Contact us with reference ${reference}.`);
+  }
+}
+
 renderProducts();
+renderCart();
+loadPrices().catch((error) => {
+  console.error(error);
+  checkoutNote.textContent = "We could not load prices. Please try again later or ask us on WhatsApp.";
+});
+handlePaymentReturn();
 
 const phoneModels = [
   "iPhone X", "iPhone XR", "iPhone XS", "iPhone XS Max", "iPhone 11", "iPhone 11 Pro",

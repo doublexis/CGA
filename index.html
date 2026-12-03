@@ -37,6 +37,9 @@
         <a href="#shop" data-nav-category="Audio">Audio</a>
         <a href="#about">Our story</a>
       </nav>
+      <button class="cart-trigger" id="cart-trigger" type="button" aria-label="Open shopping cart">
+        Cart <span id="cart-count" aria-live="polite">0</span>
+      </button>
       <a class="header-cta" href="#order">Make an enquiry <span aria-hidden="true">↗</span></a>
       <button class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">
         <span></span><span></span>
@@ -94,7 +97,7 @@
         <div class="section-heading">
           <div>
             <div class="eyebrow"><span class="eyebrow-line"></span> THE GOOD STUFF</div>
-            <h2>Find your <em>thing.</em></h2>
+            <h2>Find your <em>favorites</em></h2>
           </div>
           <p>From little everyday upgrades to your next big thing.<br />Take a look around.</p>
         </div>
@@ -234,5 +237,32 @@
       </div>
     </footer>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title">
+      <div class="cart-panel">
+        <div class="cart-heading">
+          <div>
+            <span class="form-step">YOUR SELECTION</span>
+            <h2 id="cart-title">Your cart</h2>
+          </div>
+          <button class="cart-close" id="cart-close" type="button" aria-label="Close cart">×</button>
+        </div>
+        <div id="cart-content"></div>
+        <div class="checkout-fields is-hidden" id="checkout-fields">
+          <h3>Delivery &amp; payment details</h3>
+          <label class="form-field"><span>Your name</span><input id="checkout-name" name="checkout-name" autocomplete="name" required /></label>
+          <label class="form-field"><span>Email for payment receipt</span><input id="checkout-email" name="checkout-email" type="email" autocomplete="email" required /></label>
+          <label class="form-field"><span>Phone number</span><input id="checkout-phone" name="checkout-phone" type="tel" autocomplete="tel" required /></label>
+        </div>
+        <p class="checkout-note" id="checkout-note"></p>
+        <div class="cart-actions" id="cart-actions">
+          <button class="button button-light" id="cart-whatsapp" type="button">Ask about this cart on WhatsApp <span aria-hidden="true">↗</span></button>
+          <button class="button button-green" id="cart-checkout" type="button" disabled>Pay online <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="cart-actions is-hidden" id="checkout-actions">
+          <button class="button button-light" id="checkout-back" type="button">Back to cart</button>
+          <button class="button button-green" id="checkout-submit" type="button" disabled>Continue to secure payment <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </dialog>
   </body>
 </html>
