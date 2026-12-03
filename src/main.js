@@ -84,10 +84,10 @@ function renderProducts(category = "All") {
         if (!imageUrl) throw new Error(`Missing product image: ${product.image}`);
         return `
         <article class="product-card" style="--card-index: ${index}">
-          <button class="product-image" type="button" data-order-item="${product.name || `Help me identify this ${product.category.toLowerCase()}`}" data-order-category="${product.category}" aria-label="Ask about ${product.name || product.category}">
+          <button class="product-image" type="button" data-preview-id="${product.id}" aria-label="Preview ${product.name || product.category}">
             <img src="${imageUrl}" alt="${[product.name, product.detail].filter(Boolean).join(", ") || product.category}" loading="lazy" />
             ${product.badge ? `<span class="product-badge">${product.badge}</span>` : ""}
-            <span class="image-arrow" aria-hidden="true">↗</span>
+            <span class="image-arrow" aria-hidden="true">⤢</span>
           </button>
           <div class="product-info">
             <div>
@@ -108,14 +108,19 @@ function renderProducts(category = "All") {
       ? `${products.length} finds to explore`
       : `${visibleProducts.length} ${category.toLowerCase()} finds to explore`;
 
-  grid.querySelectorAll("[data-order-item]").forEach((button) => {
+  grid.querySelectorAll("[data-preview-id]").forEach((button) => {
     button.addEventListener("click", () => {
-      const categorySelect = document.querySelector("#order-category");
-      categorySelect.value = button.dataset.orderCategory;
-      categorySelect.dispatchEvent(new Event("change"));
-      document.querySelector('[name="item"]').value = button.dataset.orderItem;
-      document.querySelector("#order").scrollIntoView({ behavior: "smooth" });
-      window.setTimeout(() => document.querySelector('[name="name"]').focus(), 450);
+      const selectedProduct = products.find((item) => item.id === button.dataset.previewId);
+      if (!selectedProduct) throw new Error(`Unknown product preview: ${button.dataset.previewId}`);
+      const imageUrl = productImageUrls[`./assets/${selectedProduct.image}`];
+      if (!imageUrl) throw new Error(`Missing product image: ${selectedProduct.image}`);
+      previewImage.src = imageUrl;
+      previewImage.alt = [selectedProduct.name, selectedProduct.detail].filter(Boolean).join(", ") || selectedProduct.category;
+      previewTitle.textContent = selectedProduct.name || `Ask us to identify this ${selectedProduct.category.toLowerCase()}`;
+      previewCategory.textContent = selectedProduct.category;
+      previewDetail.textContent = selectedProduct.detail;
+      previewDialog.showModal();
+      previewClose.focus();
     });
   });
 
@@ -160,10 +165,21 @@ const checkoutButton = document.querySelector("#cart-checkout");
 const checkoutSubmit = document.querySelector("#checkout-submit");
 const cartActions = document.querySelector("#cart-actions");
 const checkoutActions = document.querySelector("#checkout-actions");
+const previewDialog = document.querySelector("#product-preview");
+const previewImage = document.querySelector("#preview-image");
+const previewTitle = document.querySelector("#preview-title");
+const previewCategory = document.querySelector("#preview-category");
+const previewDetail = document.querySelector("#preview-detail");
+const previewClose = document.querySelector("#preview-close");
 const prices = new Map();
 let cart = loadCart();
 let receipt = null;
 let paymentBusy = false;
+
+previewClose.addEventListener("click", () => previewDialog.close());
+previewDialog.addEventListener("click", (event) => {
+  if (event.target === previewDialog) previewDialog.close();
+});
 
 function loadCart() {
   try {

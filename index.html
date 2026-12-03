@@ -237,6 +237,19 @@
       </div>
     </footer>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="product-preview" id="product-preview" aria-labelledby="preview-title">
+      <div class="preview-panel">
+        <div class="preview-toolbar">
+          <span class="product-category" id="preview-category"></span>
+          <button class="cart-close" id="preview-close" type="button" aria-label="Close product preview">×</button>
+        </div>
+        <img class="preview-image" id="preview-image" alt="" />
+        <div class="preview-caption">
+          <h2 id="preview-title"></h2>
+          <p id="preview-detail"></p>
+        </div>
+      </div>
+    </dialog>
     <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title">
       <div class="cart-panel">
         <div class="cart-heading">
