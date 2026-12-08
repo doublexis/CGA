@@ -25,6 +25,9 @@ const checkoutForm = document.querySelector("#checkout-form");
 const checkoutSubmit = document.querySelector("#checkout-submit");
 const paymentSuccessPage = document.querySelector("#payment-success-page");
 const paymentSuccessContent = document.querySelector("#payment-success-content");
+const deliveryFollowupDialog = document.querySelector("#delivery-followup-dialog");
+const deliveryFollowupOrder = document.querySelector("#delivery-followup-order");
+const deliveryFollowupForm = document.querySelector("#delivery-followup-form");
 const authView = document.querySelector("#auth-view");
 const profileView = document.querySelector("#profile-view");
 const passwordRecoveryView = document.querySelector("#password-recovery-view");
@@ -52,6 +55,8 @@ let currentUser = null;
 let customerProfile = null;
 let passwordRecoveryActive = false;
 let toastTimer = 0;
+let deliveryFollowupTimer = 0;
+let verifiedReceipt = null;
 let isPaymentSuccessRoute = window.location.pathname.replace(/\/+$/, "") === "/payment-success";
 
 const heroImage = document.querySelector("#hero-product-image");
@@ -576,6 +581,8 @@ function renderReceipt(result) {
   const total = Number(result.amount);
   const paidDate = new Date(result.paidAt || Date.now());
   const receiptDate = Number.isNaN(paidDate.getTime()) ? new Date() : paidDate;
+  verifiedReceipt = result;
+  window.clearTimeout(deliveryFollowupTimer);
   isPaymentSuccessRoute = true;
   document.body.classList.add("payment-success-route");
   paymentSuccessPage.classList.remove("is-hidden");
@@ -607,32 +614,73 @@ function renderReceipt(result) {
       </div>
       <div class="receipt-actions">
         <button class="button button-secondary" id="receipt-print" type="button">Print / Save PDF</button>
-        <a class="button button-whatsapp" id="receipt-whatsapp" target="_blank" rel="noreferrer">Confirm Availability &amp; Delivery on WhatsApp ↗</a>
+        <button class="button button-whatsapp" id="receipt-followup" type="button">Coordinate delivery on WhatsApp ↗</button>
       </div>
+      <p class="receipt-followup-countdown" id="receipt-followup-countdown">Your delivery form will open automatically in 8 seconds.</p>
     </article>`;
 
-  const whatsappLines = [
+  document.querySelector("#delivery-followup-name").value = customer.name || "";
+  document.querySelector("#delivery-followup-email").value = customer.email || "";
+  document.querySelector("#delivery-followup-phone").value = customer.phone || "";
+  document.querySelector("#delivery-followup-city").value = customer.city || "";
+  document.querySelector("#delivery-followup-address").value = customer.address || "";
+  document.querySelector("#delivery-followup-note").value = customer.note || "";
+  deliveryFollowupOrder.innerHTML = `
+    <p><strong>Order ${escapeHtml(result.reference)}</strong> · Paid ${formatMoney(total)}</p>
+    <ul>${items.map((item) => `<li>${escapeHtml(item.name)} — Qty ${escapeHtml(item.quantity)} × ${formatMoney(Number(item.unit_price))}</li>`).join("")}</ul>`;
+  document.querySelector("#receipt-print").addEventListener("click", () => window.print());
+  document.querySelector("#receipt-followup").addEventListener("click", openDeliveryFollowup);
+  deliveryFollowupTimer = window.setTimeout(openDeliveryFollowup, 8000);
+}
+
+function openDeliveryFollowup() {
+  window.clearTimeout(deliveryFollowupTimer);
+  if (!verifiedReceipt || deliveryFollowupDialog.open) return;
+  deliveryFollowupDialog.showModal();
+  document.querySelector("#delivery-followup-name").focus();
+}
+
+document.querySelector("#delivery-followup-close").addEventListener("click", () => deliveryFollowupDialog.close());
+deliveryFollowupDialog.addEventListener("click", (event) => {
+  if (event.target === deliveryFollowupDialog) deliveryFollowupDialog.close();
+});
+deliveryFollowupForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!verifiedReceipt || !deliveryFollowupForm.reportValidity()) return;
+
+  const { customer, items, reference, transactionId, amount, paidAt } = verifiedReceipt;
+  const name = document.querySelector("#delivery-followup-name").value.trim();
+  const email = document.querySelector("#delivery-followup-email").value.trim();
+  const phone = document.querySelector("#delivery-followup-phone").value.trim();
+  const city = document.querySelector("#delivery-followup-city").value.trim();
+  const address = document.querySelector("#delivery-followup-address").value.trim();
+  const note = document.querySelector("#delivery-followup-note").value.trim();
+  const lines = [
     "Hi Culture Gadgets and Accessories Limited,",
-    "I have completed payment and would like to confirm product availability and delivery.",
+    "I have completed payment and would like to coordinate my delivery.",
     "Payment status: PAID via Flutterwave.",
-    `Order reference: ${result.reference}`,
-    `Transaction reference: ${result.transactionId}`,
-    `Customer: ${customer.name}`,
-    `Account email: ${customer.email}`,
-    `Phone: ${customer.phone}`,
+    `Order reference: ${reference}`,
+    `Transaction reference: ${transactionId}`,
     "",
-    "Paid receipt summary:",
-    ...items.map((item) => `• ${item.name} — Qty ${item.quantity} × ${formatMoney(item.unit_price)} = ${formatMoney(item.unit_price * item.quantity)}`),
-    `Total paid: ${formatMoney(total)}`,
+    "Customer details:",
+    `Full name: ${name}`,
+    `Email: ${email}`,
+    `Phone: ${phone}`,
+    `Delivery city: ${city}`,
+    `Delivery address: ${address}`,
+    ...(note ? [`Delivery note: ${note}`] : []),
     "",
-    `Paid at: ${receiptDate.toLocaleString()}`,
+    "Paid items:",
+    ...items.map((item) => `• ${item.name} — Qty ${item.quantity} × ${formatMoney(Number(item.unit_price))} = ${formatMoney(Number(item.unit_price) * Number(item.quantity))}`),
+    `Total paid: ${formatMoney(Number(amount))}`,
+    `Paid at: ${new Date(paidAt || Date.now()).toLocaleString()}`,
     "",
     "Please confirm availability and let me know the delivery schedule. Thank you.",
   ];
-  document.querySelector("#receipt-whatsapp").href =
-    `https://wa.me/${businessWhatsappNumber}?text=${encodeURIComponent(whatsappLines.join("\n"))}`;
-  document.querySelector("#receipt-print").addEventListener("click", () => window.print());
-}
+  const whatsappUrl = `https://wa.me/${businessWhatsappNumber}?text=${encodeURIComponent(lines.join("\n"))}`;
+  deliveryFollowupDialog.close();
+  window.location.assign(whatsappUrl);
+});
 
 function renderPaymentMessage(title, message) {
   paymentSuccessPage.classList.remove("is-hidden");

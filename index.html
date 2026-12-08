@@ -246,6 +246,26 @@
         <button class="button button-signout button-wide" id="signout-button" type="button">Sign out</button>
       </section>
     </dialog>
+    <dialog class="delivery-followup-dialog" id="delivery-followup-dialog" aria-labelledby="delivery-followup-title">
+      <div class="delivery-followup-header">
+        <div>
+          <p class="eyebrow">PAYMENT CONFIRMED</p>
+          <h2 id="delivery-followup-title">Coordinate your delivery</h2>
+        </div>
+        <button class="icon-button" id="delivery-followup-close" type="button" aria-label="Close delivery form">×</button>
+      </div>
+      <p class="delivery-followup-intro">Review your paid items and contact details, add a delivery note, then send everything to our team on WhatsApp.</p>
+      <div class="delivery-followup-order" id="delivery-followup-order"></div>
+      <form class="delivery-followup-form" id="delivery-followup-form">
+        <label class="form-field"><span>Full name</span><input id="delivery-followup-name" autocomplete="name" maxlength="120" required /></label>
+        <label class="form-field"><span>Email</span><input id="delivery-followup-email" type="email" autocomplete="email" maxlength="254" readonly required /></label>
+        <label class="form-field"><span>Phone number</span><input id="delivery-followup-phone" type="tel" autocomplete="tel" maxlength="40" required /></label>
+        <label class="form-field"><span>Delivery city</span><input id="delivery-followup-city" autocomplete="address-level2" maxlength="100" required /></label>
+        <label class="form-field"><span>Delivery address</span><textarea id="delivery-followup-address" autocomplete="street-address" maxlength="300" required></textarea></label>
+        <label class="form-field"><span>Delivery note <small>Optional</small></span><textarea id="delivery-followup-note" maxlength="500" placeholder="For example: I need this delivery urgently. How soon can I receive it?"></textarea></label>
+        <button class="button button-whatsapp button-wide" type="submit">Proceed to WhatsApp <span aria-hidden="true">↗</span></button>
+      </form>
+    </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </body>
 </html>

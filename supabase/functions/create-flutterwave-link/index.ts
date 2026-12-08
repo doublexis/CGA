@@ -124,7 +124,11 @@ Deno.serve(async (request) => {
           email: user.email,
           phonenumber: customer.phone.trim(),
         },
-        meta: { order_reference: orderReference, user_id: user.id, items },
+        meta: {
+          order_reference: orderReference,
+          user_id: user.id,
+          items: items.map((item) => `${item.id}:${item.quantity}`).join(","),
+        },
         customizations: {
           title: "Culture Gadgets & Accessories",
           description: `Order ${orderReference}`,
