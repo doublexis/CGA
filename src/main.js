@@ -243,13 +243,21 @@ function renderCart() {
 
   const canCheckout = cart.length > 0 && databasePricesLoaded && Boolean(supabase) && !paymentBusy;
   cartCheckout.disabled = !canCheckout;
+  const checkoutLabel = !currentUser
+    ? "Sign in to checkout"
+    : !currentUser.email_confirmed_at
+      ? "Confirm email to checkout"
+      : "Proceed to checkout";
+  cartCheckout.innerHTML = `${checkoutLabel} <span aria-hidden="true">→</span>`;
   checkoutSubmit.disabled = paymentBusy || !databasePricesLoaded || !supabase;
   if (!supabase) {
     checkoutNote.textContent = "Secure checkout requires the public Supabase URL and anon key to be configured.";
   } else if (!databasePricesLoaded) {
     checkoutNote.textContent = "Store prices are being checked before secure checkout.";
   } else if (!currentUser) {
-    checkoutNote.textContent = "Sign in or create an account before purchasing.";
+    checkoutNote.textContent = "Sign in or create an account to continue. Sessions on localhost and your live domain are separate.";
+  } else if (!currentUser.email_confirmed_at) {
+    checkoutNote.textContent = "Confirm your account email before continuing to payment.";
   } else {
     checkoutNote.textContent = "Add delivery details, then continue directly to secure payment.";
   }
@@ -544,7 +552,7 @@ async function openCheckout() {
   if (!currentUser.email_confirmed_at) {
     checkoutRequested = true;
     accountDialog.showModal();
-    setAuthMessage("Confirm your email address, then sign in again before checkout.");
+    profileMessage.textContent = "Confirm your email address using the link we sent, then sign in again before checkout.";
     return;
   }
   if (!cartDrawer.open) cartDrawer.showModal();
@@ -831,8 +839,8 @@ checkoutForm.addEventListener("submit", async (event) => {
     return;
   }
   if (!currentUser.email_confirmed_at) {
-    setAuthMessage("Confirm your account email before checking out.", true);
     accountDialog.showModal();
+    profileMessage.textContent = "Confirm your account email before checking out.";
     return;
   }
 
