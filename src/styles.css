@@ -79,8 +79,6 @@ img { display: block; max-width: 100%; }
 .hero-product { justify-self: center; width: min(100%, 390px); }
 .hero-product-frame { height: 315px; padding: 12px; overflow: hidden; border: 1px solid #ffffff25; border-radius: 9px; background: #fff; box-shadow: 0 24px 65px #02061775; transform: rotate(1deg); }
 .hero-product-frame img { width: 100%; height: 100%; object-fit: contain; }
-.hero-product-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 17px; color: #d1fae5; font-size: 11px; }
-.hero-product-note .live-dot { width: 6px; height: 6px; margin: 0; background: #a3e635; }
 
 .benefit-row { margin-top: 24px; border-block: 1px solid var(--line); background: #fff; }
 .benefit-items { display: grid; grid-template-columns: repeat(3, 1fr); min-height: 82px; align-items: center; gap: 18px; }
@@ -277,7 +275,6 @@ img { display: block; max-width: 100%; }
   .hero-trust { margin-top: 14px; gap: 6px; font-size: 9px; }
   .hero-product { width: min(76%, 260px); }
   .hero-product-frame { height: 240px; padding: 8px; }
-  .hero-product-note { margin-top: 10px; font-size: 9px; }
   .benefit-row { margin-top: 14px; }
   .benefit-items { min-height: 74px; grid-template-columns: repeat(3, 1fr); gap: 4px; }
   .benefit-items > div { flex-direction: column; gap: 5px; text-align: center; }
@@ -351,10 +348,9 @@ h1, h2, h3, .product-price, .detail-price { font-family: "Space Grotesk", "DM Sa
 .hero-floating-label { position: absolute; display: flex; align-items: flex-start; gap: 9px; padding: 12px 14px; border: 1px solid #ffffff20; border-radius: 5px; background: #111814eF; color: #d1d5db; font-size: 13px; line-height: 1.45; box-shadow: 0 12px 30px #0005; }
 .hero-floating-label strong { color: #fff; font-size: 15px; }
 .hero-floating-label .live-dot { margin: 5px 0 0; }
-.hero-label-top { top: 8%; right: -9%; }
-.hero-label-bottom { bottom: 6%; left: -9%; }
+.hero-label-top { top: 8%; right: 0; }
+.hero-label-bottom { bottom: 6%; left: 0; }
 .hero-label-bottom > span { color: #a3e635; font-size: 22px; }
-.hero-product-note { justify-content: flex-end; color: #9ca3af; font-size: 11px; letter-spacing: .14em; }
 .eyebrow { font-size: 12px; }
 .hero-description { font-size: 18px; line-height: 1.65; }
 .hero h1 { font-family: "Space Grotesk", sans-serif; font-size: clamp(48px, 5vw, 72px); letter-spacing: -.06em; }
@@ -453,7 +449,6 @@ h1, h2, h3, .product-price, .detail-price { font-family: "Space Grotesk", "DM Sa
   .hero-floating-label strong { font-size: 13px; }
   .hero-label-top { right: -4%; }
   .hero-label-bottom { left: -4%; }
-  .hero-product-note { font-size: 10px; }
   .benefit-items { min-height: 90px; }
   .benefit-items > div { gap: 6px; }
   .benefit-items strong { font-size: 12px; }
