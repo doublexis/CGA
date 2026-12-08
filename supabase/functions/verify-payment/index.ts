@@ -1,29 +1,15 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
+import { authenticateRequest, corsPreflight, jsonResponse } from "../_shared/auth.ts";
 
 Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (request.method === "OPTIONS") return corsPreflight();
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const identity = await authenticateRequest(request);
+    if ("response" in identity) return identity.response;
+
     const flutterwaveSecret = Deno.env.get("FLW_SECRET_KEY");
-    if (!supabaseUrl || !serviceRoleKey || !flutterwaveSecret) {
-      throw new Error("Payment verification is not configured. Contact the store.");
-    }
+    if (!flutterwaveSecret) throw new Error("Payment verification is not configured. Contact the store.");
 
     const body = await request.json();
     const transactionId = String(body.transactionId || "");
@@ -32,14 +18,15 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "The payment reference is invalid." }, 400);
     }
 
-    const supabase = createClient(supabaseUrl, serviceRoleKey);
-    const { data: order, error: orderError } = await supabase
+    const { user, serviceClient } = identity;
+    const { data: order, error: orderError } = await serviceClient
       .from("orders")
-      .select("reference,status,amount,currency,items")
+      .select("id,reference,status,amount,currency,items,customer_name,customer_email,customer_phone,delivery_city,delivery_address,delivery_note,checkout_intent_id,created_at")
       .eq("reference", reference)
+      .eq("user_id", user.id)
       .maybeSingle();
     if (orderError) throw new Error("Could not find the order.");
-    if (!order) return jsonResponse({ error: "No order matches this payment reference." }, 404);
+    if (!order) return jsonResponse({ error: "No order matches this account and payment reference." }, 404);
     if (order.status !== "pending" && order.status !== "paid") {
       return jsonResponse({ error: "This order is not awaiting payment." }, 409);
     }
@@ -64,23 +51,23 @@ Deno.serve(async (request) => {
     }
 
     if (order.status !== "paid") {
-      const { data: updatedOrder, error: updateError } = await supabase
+      const { data: updatedOrder, error: updateError } = await serviceClient
         .from("orders")
         .update({
           status: "paid",
           flutterwave_transaction_id: transactionId,
           updated_at: new Date().toISOString(),
         })
-        .eq("reference", reference)
+        .eq("id", order.id)
         .eq("status", "pending")
         .select("status")
         .maybeSingle();
       if (updateError) throw new Error("Payment was verified but the order status could not be updated.");
       if (updatedOrder?.status !== "paid") {
-        const { data: currentOrder, error: currentOrderError } = await supabase
+        const { data: currentOrder, error: currentOrderError } = await serviceClient
           .from("orders")
           .select("status")
-          .eq("reference", reference)
+          .eq("id", order.id)
           .maybeSingle();
         if (currentOrderError || currentOrder?.status !== "paid") {
           throw new Error("Payment was verified but the order status could not be confirmed.");
@@ -88,7 +75,31 @@ Deno.serve(async (request) => {
       }
     }
 
-    return jsonResponse({ paid: true, reference: order.reference, items: order.items });
+    if (order.checkout_intent_id) {
+      const { error: intentError } = await serviceClient
+        .from("checkout_intents")
+        .update({ status: "paid", updated_at: new Date().toISOString() })
+        .eq("id", order.checkout_intent_id)
+        .eq("user_id", user.id);
+      if (intentError) throw new Error("Payment is verified but the checkout history could not be updated.");
+    }
+
+    return jsonResponse({
+      paid: true,
+      reference: order.reference,
+      transactionId,
+      amount: Number(order.amount),
+      paidAt: transaction.created_at || order.created_at,
+      items: order.items,
+      customer: {
+        name: order.customer_name,
+        email: order.customer_email,
+        phone: order.customer_phone,
+        city: order.delivery_city,
+        address: order.delivery_address,
+        note: order.delivery_note,
+      },
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Payment could not be verified.";
     console.error("Verify payment error:", message);
