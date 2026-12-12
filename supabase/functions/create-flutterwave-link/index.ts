@@ -1,4 +1,5 @@
-import { authenticateRequest, corsPreflight, jsonResponse, type ServiceClient } from "../_shared/auth.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsPreflight, jsonResponse, type ServiceClient } from "../_shared/auth.ts";
 
 const maximumOrderAmount = 100_000_000;
 
@@ -9,9 +10,23 @@ Deno.serve(async (request) => {
   let serviceClient: ServiceClient | null = null;
   let orderReference = "";
   try {
-    const identity = await authenticateRequest(request);
-    if ("response" in identity) return identity.response;
-    serviceClient = identity.serviceClient;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+      throw new Error("Checkout is not fully configured. Contact the store.");
+    }
+    serviceClient = createClient(supabaseUrl, serviceRoleKey);
+    let userId: string | null = null;
+    const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (token) {
+      const authClient = createClient(supabaseUrl, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data, error } = await authClient.auth.getUser(token);
+      if (error || !data.user) return jsonResponse({ error: "Your session has expired. Sign in again or check out as a guest." }, 401);
+      userId = data.user.id;
+    }
 
     const body = await request.json();
     const customer = body?.customer;
@@ -20,6 +35,9 @@ Deno.serve(async (request) => {
       customer.name.length > 120 ||
       typeof customer?.phone !== "string" || customer.phone.trim().length < 5 ||
       customer.phone.length > 40 ||
+      typeof customer?.email !== "string" ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email.trim()) ||
+      customer.email.length > 254 ||
       typeof customer?.city !== "string" || customer.city.trim().length < 2 ||
       customer.city.length > 100 ||
       typeof customer?.address !== "string" || customer.address.trim().length < 5 ||
@@ -45,11 +63,9 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "An item quantity cannot exceed 20." }, 400);
     }
 
-    const { user } = identity;
-    if (!user.email) return jsonResponse({ error: "A verified account email is required to pay." }, 403);
     const { data: catalogue, error: catalogueError } = await serviceClient
       .from("products")
-      .select("id,name,category,price,currency")
+      .select("id,name,category,price,currency,stock_quantity")
       .eq("active", true)
       .in("id", [...quantities.keys()]);
     if (catalogueError) throw new Error("Could not verify the selected products.");
@@ -58,6 +74,13 @@ Deno.serve(async (request) => {
     }
     if (catalogue.some((product) => product.price === null || Number(product.price) <= 0)) {
       return jsonResponse({ error: "A price is not available for every selected item yet." }, 409);
+    }
+    const unavailable = catalogue.find((product) =>
+      product.stock_quantity !== null &&
+      Number(product.stock_quantity) < quantities.get(product.id)!
+    );
+    if (unavailable) {
+      return jsonResponse({ error: "Availability could not be confirmed for one or more selected items." }, 409);
     }
 
     const items = catalogue.map((product) => ({
@@ -92,10 +115,10 @@ Deno.serve(async (request) => {
     orderReference = `CGA-${crypto.randomUUID()}`;
     const orderValues = {
       reference: orderReference,
-      user_id: user.id,
+      user_id: userId,
       status: "pending",
       customer_name: customer.name.trim(),
-      customer_email: user.email,
+      customer_email: customer.email.trim(),
       customer_phone: customer.phone.trim(),
       delivery_city: customer.city.trim(),
       delivery_address: customer.address.trim(),
@@ -121,12 +144,12 @@ Deno.serve(async (request) => {
         redirect_url: redirectUrl,
         customer: {
           name: customer.name.trim(),
-          email: user.email,
+          email: customer.email.trim(),
           phonenumber: customer.phone.trim(),
         },
         meta: {
           order_reference: orderReference,
-          user_id: user.id,
+          user_id: userId,
           items: items.map((item) => `${item.id}:${item.quantity}`).join(","),
         },
         customizations: {

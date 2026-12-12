@@ -1,0 +1,28 @@
+insert into public.products (id, name, category, price, currency, active, stock_quantity) values
+  ('uploaded-050', 'Dual wireless charger with cable-free charging', 'Chargers & Cables', 11000, 'NGN', true, 999999),
+  ('uploaded-051', 'Verbatim 4-Port 30W PD and QC 3.0 USB charger', 'Chargers & Cables', 11500, 'NGN', true, 999999),
+  ('uploaded-052', 'Infinix XPOWER 20 GO 20,000mAh power bank', 'Power banks', 15000, 'NGN', true, 999999),
+  ('uploaded-053', 'Calus Blue P12 wireless earbuds', 'Audio & Earbuds', 15600, 'NGN', true, 999999),
+  ('uploaded-054', 'EarX wired earphones for iPhone Lightning', 'Audio & Earbuds', 2000, 'NGN', true, 999999),
+  ('uploaded-055', 'Calus EarPods Max USB Type-C wired earphones', 'Audio & Earbuds', 2000, 'NGN', true, 999999),
+  ('uploaded-056', 'itel CablePulse ICD-M21J 2.1A Micro-USB cable jar', 'Chargers & Cables', 2000, 'NGN', true, 999999),
+  ('uploaded-057', 'Calus CAR01 3A car USB charger', 'Chargers & Cables', 2000, 'NGN', true, 999999),
+  ('uploaded-058', 'Rexi 4-in-1 65W braided data cable', 'Chargers & Cables', 2500, 'NGN', true, 999999),
+  ('uploaded-059', 'Calus EarPods 2 USB Type-C wired earphones', 'Audio & Earbuds', 2500, 'NGN', true, 999999),
+  ('uploaded-060', 'BoomBest LN-5016BT wireless speaker', 'Audio & Earbuds', 25500, 'NGN', true, 999999),
+  ('uploaded-061', 'itel PowerPulse Series A1480 30,000mAh power bank', 'Power banks', 26500, 'NGN', true, 999999),
+  ('uploaded-062', 'BoomBest LN-711BT Super Bass wireless speaker', 'Audio & Earbuds', 27500, 'NGN', true, 999999),
+  ('uploaded-063', 'Foneng GT300 30,000mAh fast-charging power bank', 'Power banks', 32500, 'NGN', true, 999999),
+  ('uploaded-064', 'Brydon BD-40 120W USB-C fast-charging cable', 'Chargers & Cables', 4700, 'NGN', true, 999999),
+  ('uploaded-065', 'Apple EarPods with Lightning connector', 'Audio & Earbuds', 6500, 'NGN', true, 999999),
+  ('uploaded-066', 'Calus Car M11 30W USB and QC 3.0 car charger', 'Chargers & Cables', 7500, 'NGN', true, 999999),
+  ('uploaded-067', 'Calus AirPods 4 spatial-audio wireless earbuds', 'Audio & Earbuds', 9200, 'NGN', true, 999999),
+  ('uploaded-068', 'BoomBest LN-1007BT wireless speaker', 'Audio & Earbuds', 9200, 'NGN', true, 999999)
+on conflict (id) do update set
+  name = excluded.name,
+  category = excluded.category,
+  price = excluded.price,
+  currency = excluded.currency,
+  active = true,
+  stock_quantity = coalesce(public.products.stock_quantity, 999999),
+  updated_at = now();

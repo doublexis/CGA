@@ -44,6 +44,7 @@ const supabase = supabaseUrl && supabaseAnonKey
   })
   : null;
 const prices = new Map(products.map((product) => [product.id, product.price]));
+const stock = new Map(products.map((product) => [product.id, 999999]));
 let activeCategory = "All";
 let activeProductId = "";
 let cart = loadCart();
@@ -135,7 +136,10 @@ function renderProducts() {
         <p class="product-description">${escapeHtml(product.description)}</p>
         <p class="product-price">${formatMoney(prices.get(product.id))}</p>
         <div class="card-actions">
-          <button class="button button-primary" type="button" data-add-to-cart="${product.id}">Add to cart</button>
+          <button class="button button-primary" type="button" data-add-to-cart="${product.id}"
+            ${stock.get(product.id) === 0 ? "disabled" : ""}>
+            ${stock.get(product.id) === 0 ? "Unavailable" : "Add to cart"}
+          </button>
         </div>
       </div>
     </article>`).join("");
@@ -161,6 +165,12 @@ function openProductDetails(id) {
   document.querySelector("#detail-price").textContent = formatMoney(prices.get(id));
   document.querySelector("#detail-description").textContent = product.description;
   document.querySelector("#detail-quantity").value = "1";
+  const detailAdd = document.querySelector("#detail-add");
+  const stockQuantity = stock.get(id);
+  detailAdd.disabled = stockQuantity === 0;
+  detailAdd.textContent = stockQuantity === 0
+    ? "Unavailable"
+    : "Add to cart";
   productDialog.showModal();
 }
 
@@ -185,9 +195,15 @@ function saveCart() {
 
 function addToCart(id, quantity) {
   if (!productById.has(id)) throw new Error(`Unknown cart product: ${id}`);
+  const available = stock.get(id);
+  if (available === 0) {
+    showToast("This product is currently unavailable.");
+    return;
+  }
+  const maximum = Math.max(1, Math.min(20, available ?? 999999));
   const existing = cart.find((entry) => entry.id === id);
-  if (existing) existing.quantity = Math.min(existing.quantity + quantity, 20);
-  else cart.push({ id, quantity: Math.min(quantity, 20) });
+  if (existing) existing.quantity = Math.min(existing.quantity + quantity, maximum);
+  else cart.push({ id, quantity: Math.min(quantity, maximum) });
   saveCart();
   renderCart();
   showToast("Added to your cart.");
@@ -228,7 +244,7 @@ function renderCart() {
       if (!entry) return;
       entry.quantity += Number(button.dataset.change);
       if (entry.quantity < 1) cart = cart.filter((item) => item.id !== entry.id);
-      else entry.quantity = Math.min(entry.quantity, 20);
+      else entry.quantity = Math.min(entry.quantity, Math.max(1, Math.min(20, stock.get(entry.id) ?? 999999)));
       saveCart();
       renderCart();
     });
@@ -241,23 +257,19 @@ function renderCart() {
     });
   });
 
-  const canCheckout = cart.length > 0 && databasePricesLoaded && Boolean(supabase) && !paymentBusy;
+  const stockBlocked = cart.some((entry) => stock.get(entry.id) === 0);
+  const canCheckout = cart.length > 0 && databasePricesLoaded && Boolean(supabase) && !paymentBusy &&
+    !stockBlocked;
   cartCheckout.disabled = !canCheckout;
-  const checkoutLabel = !currentUser
-    ? "Sign in to checkout"
-    : !currentUser.email_confirmed_at
-      ? "Confirm email to checkout"
-      : "Proceed to checkout";
+  const checkoutLabel = "Proceed to checkout";
   cartCheckout.innerHTML = `${checkoutLabel} <span aria-hidden="true">→</span>`;
   checkoutSubmit.disabled = paymentBusy || !databasePricesLoaded || !supabase;
   if (!supabase) {
     checkoutNote.textContent = "Secure checkout requires the public Supabase URL and anon key to be configured.";
   } else if (!databasePricesLoaded) {
     checkoutNote.textContent = "Store prices are being checked before secure checkout.";
-  } else if (!currentUser) {
-    checkoutNote.textContent = "Sign in or create an account to continue. Sessions on localhost and your live domain are separate.";
-  } else if (!currentUser.email_confirmed_at) {
-    checkoutNote.textContent = "Confirm your account email before continuing to payment.";
+  } else if (stockBlocked) {
+    checkoutNote.textContent = "One or more selected items are currently unavailable.";
   } else {
     checkoutNote.textContent = "Add delivery details, then continue directly to secure payment.";
   }
@@ -342,8 +354,10 @@ function setCheckoutDetailsFromProfile() {
   const metadata = currentUser?.user_metadata || {};
   const profile = customerProfile || {};
   document.querySelector("#checkout-name").value = profile.full_name || metadata.full_name || "";
-  document.querySelector("#checkout-email").value = currentUser?.email || "";
-  document.querySelector("#checkout-account-email").textContent = currentUser?.email || "";
+  document.querySelector("#checkout-email").value = currentUser?.email || document.querySelector("#checkout-email").value || "";
+  document.querySelector("#checkout-account-email").textContent = currentUser?.email
+    ? currentUser.email
+    : "Guest checkout - no account required";
   document.querySelector("#checkout-phone").value = profile.phone || metadata.phone || "";
   document.querySelector("#checkout-city").value = profile.delivery_city || "";
   document.querySelector("#checkout-address").value = profile.delivery_address || "";
@@ -439,7 +453,6 @@ async function invokeAuthenticatedFunction(name, body) {
   if (!supabase) throw new Error("Secure checkout is not configured.");
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) throw new Error(`Could not read the account session: ${sessionError.message}`);
-  if (!session) throw new Error("Your session expired. Sign in again to continue.");
   let response;
   try {
     response = await fetch(`${supabaseUrl}/functions/v1/${name}`, {
@@ -447,7 +460,7 @@ async function invokeAuthenticatedFunction(name, body) {
       headers: {
         "Content-Type": "application/json",
         apikey: supabaseAnonKey,
-        Authorization: `Bearer ${session.access_token}`,
+        ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
       },
       body: JSON.stringify(body),
     });
@@ -542,19 +555,6 @@ async function updateRecoveredPassword(password) {
 }
 
 async function openCheckout() {
-  if (!currentUser) {
-    checkoutRequested = true;
-    setAuthMode("login");
-    accountDialog.showModal();
-    setAuthMessage("Sign in or create an account to continue checkout.");
-    return;
-  }
-  if (!currentUser.email_confirmed_at) {
-    checkoutRequested = true;
-    accountDialog.showModal();
-    profileMessage.textContent = "Confirm your email address using the link we sent, then sign in again before checkout.";
-    return;
-  }
   if (!cartDrawer.open) cartDrawer.showModal();
   checkoutForm.classList.remove("is-hidden");
   setCheckoutDetailsFromProfile();
@@ -565,20 +565,26 @@ async function loadPrices() {
   if (!supabase) return;
   const { data, error } = await supabase
     .from("products")
-    .select("id,price")
+    .select("id,price,stock_quantity")
     .eq("active", true);
   if (error) throw new Error(`Could not load catalogue prices: ${error.message}`);
   const databaseProductIds = new Set();
   for (const item of data || []) {
     if (item.price !== null && Number.isFinite(Number(item.price)) && Number(item.price) > 0) {
       prices.set(item.id, Number(item.price));
+      if (Object.prototype.hasOwnProperty.call(item, "stock_quantity")) {
+        const quantity = item.stock_quantity === null ? 999999 : Number(item.stock_quantity);
+        stock.set(item.id, Number.isFinite(quantity) ? quantity : 999999);
+      } else {
+        stock.set(item.id, 999999);
+      }
       databaseProductIds.add(item.id);
     }
   }
   const missingProducts = products.filter((product) => !databaseProductIds.has(product.id));
-  if (missingProducts.length) {
-    throw new Error(`The store catalogue is missing ${missingProducts.length} uploaded product prices. Apply the latest Supabase migration.`);
-  }
+  // Supabase remains the source of truth for checkout prices. Static catalogue
+  // entries not yet present in Supabase stay visible and use their published
+  // site prices, while they must be added to Supabase before checkout.
   databasePricesLoaded = true;
   renderProducts();
   renderCart();
@@ -622,9 +628,9 @@ function renderReceipt(result) {
       </div>
       <div class="receipt-actions">
         <button class="button button-secondary" id="receipt-print" type="button">Print / Save PDF</button>
-        <button class="button button-whatsapp" id="receipt-followup" type="button">Coordinate delivery on WhatsApp ↗</button>
+        <button class="button button-whatsapp" id="receipt-followup" type="button">Open WhatsApp with receipt ↗</button>
       </div>
-      <p class="receipt-followup-countdown" id="receipt-followup-countdown">Your delivery form will open automatically in 8 seconds.</p>
+      <p class="receipt-followup-countdown" id="receipt-followup-countdown">Opening WhatsApp with your paid-item receipt…</p>
     </article>`;
 
   document.querySelector("#delivery-followup-name").value = customer.name || "";
@@ -637,8 +643,55 @@ function renderReceipt(result) {
     <p><strong>Order ${escapeHtml(result.reference)}</strong> · Paid ${formatMoney(total)}</p>
     <ul>${items.map((item) => `<li>${escapeHtml(item.name)} — Qty ${escapeHtml(item.quantity)} × ${formatMoney(Number(item.unit_price))}</li>`).join("")}</ul>`;
   document.querySelector("#receipt-print").addEventListener("click", () => window.print());
-  document.querySelector("#receipt-followup").addEventListener("click", openDeliveryFollowup);
-  deliveryFollowupTimer = window.setTimeout(openDeliveryFollowup, 8000);
+  document.querySelector("#receipt-followup").addEventListener("click", () => openWhatsAppReceipt(result));
+  let whatsappAlreadyOpened = false;
+  try {
+    whatsappAlreadyOpened = sessionStorage.getItem("culture-whatsapp-opened") === result.reference;
+  } catch {
+    whatsappAlreadyOpened = false;
+  }
+  if (!whatsappAlreadyOpened) {
+    deliveryFollowupTimer = window.setTimeout(() => openWhatsAppReceipt(result), 1200);
+  } else {
+    const countdown = document.querySelector("#receipt-followup-countdown");
+    countdown.textContent = "Your payment receipt is ready. Open it in WhatsApp at any time.";
+  }
+}
+
+function openWhatsAppReceipt(result) {
+  window.clearTimeout(deliveryFollowupTimer);
+  if (!result) return;
+  try {
+    sessionStorage.setItem("culture-whatsapp-opened", result.reference);
+  } catch {
+    // Receipt redirection remains available even when browser storage is blocked.
+  }
+  const { customer, items, reference, transactionId, amount, paidAt } = result;
+  const lines = [
+    "Hi Culture Gadgets and Accessories Limited,",
+    "I have completed payment and would like to arrange delivery.",
+    "",
+    "PAYMENT RECEIPT",
+    `Order reference: ${reference}`,
+    `Transaction reference: ${transactionId}`,
+    `Payment status: PAID`,
+    `Paid at: ${new Date(paidAt || Date.now()).toLocaleString()}`,
+    "",
+    "Customer:",
+    `Name: ${customer.name}`,
+    `Email: ${customer.email}`,
+    `Phone: ${customer.phone}`,
+    `Delivery city: ${customer.city}`,
+    `Delivery address: ${customer.address}`,
+    ...(customer.note ? [`Delivery note: ${customer.note}`] : []),
+    "",
+    "Items:",
+    ...items.map((item) =>
+      `• ${item.name} — Qty ${item.quantity} × ${formatMoney(Number(item.unit_price))} = ${formatMoney(Number(item.unit_price) * Number(item.quantity))}`
+    ),
+    `Total paid: ${formatMoney(Number(amount))}`,
+  ];
+  window.location.assign(`https://wa.me/${businessWhatsappNumber}?text=${encodeURIComponent(lines.join("\n"))}`);
 }
 
 function openDeliveryFollowup() {
@@ -734,15 +787,6 @@ async function handlePaymentReturn() {
     }
     return;
   }
-  if (!currentUser) {
-    setAuthMode("login");
-    accountDialog.showModal();
-    setAuthMessage("Sign in to verify and view the result of your payment.");
-    if (isPaymentSuccessRoute) {
-      paymentSuccessContent.innerHTML = '<div class="payment-result-message"><p class="eyebrow">PAYMENT RECEIPT</p><h1>Sign in to verify your payment</h1><p>Your receipt will appear here after we confirm the transaction.</p></div>';
-    }
-    return;
-  }
   const expectedReference = sessionStorage.getItem("culture-payment-reference");
   if (expectedReference && expectedReference !== reference) {
     const message = "The payment reference does not match this checkout. Contact us before retrying.";
@@ -753,6 +797,13 @@ async function handlePaymentReturn() {
   paymentVerificationRunning = true;
   try {
     const result = await invokeAuthenticatedFunction("verify-payment", { transactionId, reference });
+    if (result.pending) {
+      renderPaymentMessage(
+        "Payment pending",
+        "Your payment is not yet confirmed by Flutterwave. Refresh this page shortly or contact us if it remains pending.",
+      );
+      return;
+    }
     if (!result.paid) throw new Error("Payment could not be verified.");
     try {
       sessionStorage.removeItem("culture-payment-reference");
@@ -806,7 +857,8 @@ document.querySelector("#detail-quantity-down").addEventListener("click", () => 
 });
 document.querySelector("#detail-quantity-up").addEventListener("click", () => {
   const field = document.querySelector("#detail-quantity");
-  field.value = String(Math.min(20, Number(field.value) + 1));
+  const available = stock.get(activeProductId);
+  field.value = String(Math.min(20, available ?? 999999, Number(field.value) + 1));
 });
 document.querySelector("#detail-add").addEventListener("click", () => {
   const field = document.querySelector("#detail-quantity");
@@ -831,37 +883,27 @@ document.querySelector("#checkout-back").addEventListener("click", () => {
 checkoutForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!checkoutForm.reportValidity() || !cart.length || paymentBusy || !databasePricesLoaded) return;
-  if (!currentUser) {
-    checkoutRequested = true;
-    setAuthMode("login");
-    accountDialog.showModal();
-    setAuthMessage("Sign in or create an account to continue to payment.");
-    return;
-  }
-  if (!currentUser.email_confirmed_at) {
-    accountDialog.showModal();
-    profileMessage.textContent = "Confirm your account email before checking out.";
-    return;
-  }
-
   paymentBusy = true;
   checkoutSubmit.disabled = true;
   checkoutSubmit.textContent = "Preparing secure payment…";
   try {
     const customer = {
       name: document.querySelector("#checkout-name").value.trim(),
+      email: document.querySelector("#checkout-email").value.trim(),
       phone: document.querySelector("#checkout-phone").value.trim(),
       city: document.querySelector("#checkout-city").value.trim(),
       address: document.querySelector("#checkout-address").value.trim(),
       note: document.querySelector("#checkout-delivery-note").value.trim(),
     };
-    await saveProfile({
-      full_name: customer.name,
-      phone: customer.phone,
-      delivery_city: customer.city,
-      delivery_address: customer.address,
-      delivery_note: customer.note,
-    });
+    if (currentUser) {
+      await saveProfile({
+        full_name: customer.name,
+        phone: customer.phone,
+        delivery_city: customer.city,
+        delivery_address: customer.address,
+        delivery_note: customer.note,
+      });
+    }
     const result = await invokeAuthenticatedFunction("create-flutterwave-link", {
       items: cart.map(({ id, quantity }) => ({ id, quantity })),
       amount: cartTotal(),
