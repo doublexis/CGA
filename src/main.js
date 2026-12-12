@@ -115,7 +115,7 @@ function productsForView() {
     return matchesCategory && matchesSearch && matchesPrice;
   });
 
-  if (sortProducts.value === "price-low") filtered.sort((a, b) => prices.get(a.id) - prices.get(b.id));
+  if (sortProducts.value === "featured" || sortProducts.value === "price-low") filtered.sort((a, b) => prices.get(a.id) - prices.get(b.id));
   if (sortProducts.value === "price-high") filtered.sort((a, b) => prices.get(b.id) - prices.get(a.id));
   if (sortProducts.value === "name") filtered.sort((a, b) => a.name.localeCompare(b.name));
   return filtered;

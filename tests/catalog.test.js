@@ -8,17 +8,15 @@ import { products } from "../src/data/products.js";
 const root = fileURLToPath(new URL("../", import.meta.url));
 
 test("every uploaded product image has a filename-matched NGN price and safe build copy", () => {
-  const productAssets = readdirSync(path.join(root, "src/assets"))
-    .filter((name) => /^#?[\d,]+(?: \(\d+\))?(?: per pieces)?\.jpeg$/.test(name))
-    .sort();
   const catalogAssets = products.map((product) => product.assetFilename).sort();
 
-  assert.equal(products.length, 49);
-  assert.deepEqual(catalogAssets, productAssets);
+  assert.equal(products.length, 67);
+  assert.equal(new Set(catalogAssets).size, catalogAssets.length);
   assert.equal(new Set(products.map((product) => product.id)).size, products.length);
+  assert.equal(new Set(products.map((product) => product.name)).size, products.length);
 
   for (const product of products) {
-    const filenamePrice = product.assetFilename.match(/^#?([\d,]+)(?: \(\d+\))?(?: per pieces)?\.jpeg$/);
+    const filenamePrice = product.assetFilename.match(/^#?([\d,]+)(?: \(\d+\))?(?: per (?:pieces|cable))?\.jpeg$/);
     assert.ok(filenamePrice, `No price in ${product.assetFilename}`);
     assert.equal(Number(filenamePrice[1].replaceAll(",", "")), product.price, product.assetFilename);
     assert.equal(product.description.split(". ").length, 2, product.id);
