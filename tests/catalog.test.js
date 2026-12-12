@@ -70,5 +70,7 @@ test("guest checkout and inventory protections are present", () => {
   assert.match(migration, /orders_flutterwave_transaction_id_key/);
   assert.match(main, /Add to cart/);
   assert.match(main, /openWhatsAppReceipt/);
+  assert.match(main, /if \(!whatsappAlreadyOpened\) \{\s*openWhatsAppReceipt\(result\);/);
+  assert.match(main, /Please confirm the delivery arrangements and expected delivery date/);
   assert.doesNotMatch(main, /Sign in or create an account to continue checkout/);
 });

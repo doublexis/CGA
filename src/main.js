@@ -630,7 +630,7 @@ function renderReceipt(result) {
         <button class="button button-secondary" id="receipt-print" type="button">Print / Save PDF</button>
         <button class="button button-whatsapp" id="receipt-followup" type="button">Open WhatsApp with receipt ↗</button>
       </div>
-      <p class="receipt-followup-countdown" id="receipt-followup-countdown">Opening WhatsApp with your paid-item receipt…</p>
+      <p class="receipt-followup-countdown" id="receipt-followup-countdown">Opening WhatsApp with your receipt and delivery details…</p>
     </article>`;
 
   document.querySelector("#delivery-followup-name").value = customer.name || "";
@@ -651,7 +651,7 @@ function renderReceipt(result) {
     whatsappAlreadyOpened = false;
   }
   if (!whatsappAlreadyOpened) {
-    deliveryFollowupTimer = window.setTimeout(() => openWhatsAppReceipt(result), 1200);
+    openWhatsAppReceipt(result);
   } else {
     const countdown = document.querySelector("#receipt-followup-countdown");
     countdown.textContent = "Your payment receipt is ready. Open it in WhatsApp at any time.";
@@ -669,7 +669,7 @@ function openWhatsAppReceipt(result) {
   const { customer, items, reference, transactionId, amount, paidAt } = result;
   const lines = [
     "Hi Culture Gadgets and Accessories Limited,",
-    "I have completed payment and would like to arrange delivery.",
+    "I have completed payment. Please confirm the delivery arrangements and expected delivery date.",
     "",
     "PAYMENT RECEIPT",
     `Order reference: ${reference}`,
