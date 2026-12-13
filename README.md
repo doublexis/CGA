@@ -31,38 +31,40 @@ npm run preview
 
 ## Catalogue and product images
 
-`src/data/products.js` is the storefront catalogue. It maps all 49 uploaded
+`src/data/products.js` is the storefront catalogue. It maps all 67 uploaded
 price-tag flyers in `src/assets/` to a product name, category, NGN price and
 description. The matching `/public/products/uploaded-###.jpeg` files are
 byte-for-byte copies with URL-safe names so Vite can serve flyers whose
 original filenames contain `#`; the original uploaded filenames remain in
 `src/assets/`. The preserved legacy product images remain in `src/assets/` but
-are not part of this 49-item flyer catalogue.
+are not part of this 67-item flyer catalogue.
 
 Apply the Supabase migrations with `npx supabase db push --remote` to publish
-the same 49 product IDs and prices used for payment validation. The server
+the same 67 product IDs and prices used for payment validation. The server
 verifies prices from Supabase instead of trusting cart totals from the browser.
 
 ## Flutterwave checkout and WhatsApp delivery confirmation
 
-Customers can browse and build a cart without an account, but must create an
-account or sign in with a confirmed email before checkout. New accounts use
-Supabase Auth email/password; passwords must be at least 10 characters and
-contain upper- and lowercase letters, a number, and a symbol. Confirmation and
-password-reset emails return to the storefront; allow the storefront origin and
-its `/?auth=recovery` URL in Supabase Auth redirect settings. Profile details and order history are scoped to the signed-in customer.
+Customers can browse and add products to the cart without an account. They must
+create an account or sign in with a confirmed email before checkout. Checkout
+collects a name, phone number, and delivery address; the account email is used
+for the payment receipt. Supabase validates the authenticated customer, active
+product IDs, and prices before creating an order and requesting Flutterwave
+hosted checkout. Product stock is not tracked by this storefront; delivery
+availability and arrangements are confirmed with the customer after payment.
 
-Checkout collects delivery details in the app, then immediately creates a
-pending order and requests a hosted payment link. The Edge Function checks
-every item and quantity against the active Supabase catalogue and calculates
-the total itself; the amount from the browser is only compared, never trusted.
-After Flutterwave redirects to `/payment-success`, the app verifies the
-transaction before showing a printable receipt and a WhatsApp action to
-confirm availability and delivery.
+After Flutterwave returns, the app verifies the transaction reference, status,
+NGN currency, and amount with Flutterwave from a Supabase Edge Function. Only a
+verified successful payment is marked paid. The customer is then redirected
+to the store's WhatsApp chat with a prefilled message listing the order
+reference, customer and delivery details, purchased items, quantities, prices,
+and amount paid, and asking the store to confirm delivery arrangements and the
+expected delivery date. Pending or failed payments do not trigger this paid
+receipt handoff.
 
-Payment uses Flutterwave Standard hosted checkout through authenticated
-Supabase Edge Functions, offering card, bank transfer, OPay and USSD when
-enabled for the Flutterwave account. Payment status is also reconciled by a
+Payment uses Flutterwave Standard hosted checkout through Supabase Edge
+Functions. Available payment channels are determined by Flutterwave account
+settings. Payment status is also reconciled by a
 Flutterwave webhook, which verifies the transaction with Flutterwave before
 updating the existing `orders` record. New orders do not require a
 `checkout_intents` row; that table remains for historical checkout attempts.
@@ -91,11 +93,10 @@ reference, NGN currency and exact order amount before updating payment status.
 
 3. Configure the Flutterwave webhook to send `charge.completed` events to
    `https://<project-ref>.supabase.co/functions/v1/flutterwave-webhook`.
-Enable Card, Bank Transfer, OPay and USSD in Flutterwave account payment
-settings.
-   Configure Supabase Auth email confirmation and the production Site URL /
-   allowed redirect URLs to include the deployed storefront origin and
-`/?auth=recovery`. Customers must confirm their email before paying.
+   Enable desired payment channels in the Flutterwave dashboard and set the
+   webhook verification hash as `FLW_SECRET_HASH` in Supabase Function secrets.
+   Supabase Auth redirect settings are only needed for optional customer account
+   registration and password recovery.
 
 4. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the local
    `.env.local` and in the Vercel project environment, then redeploy. Keep

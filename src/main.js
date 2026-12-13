@@ -261,13 +261,17 @@ function renderCart() {
   const canCheckout = cart.length > 0 && databasePricesLoaded && Boolean(supabase) && !paymentBusy &&
     !stockBlocked;
   cartCheckout.disabled = !canCheckout;
-  const checkoutLabel = "Proceed to checkout";
+  const checkoutLabel = currentUser ? "Proceed to checkout" : "Sign in to checkout";
   cartCheckout.innerHTML = `${checkoutLabel} <span aria-hidden="true">→</span>`;
   checkoutSubmit.disabled = paymentBusy || !databasePricesLoaded || !supabase;
   if (!supabase) {
     checkoutNote.textContent = "Secure checkout requires the public Supabase URL and anon key to be configured.";
   } else if (!databasePricesLoaded) {
     checkoutNote.textContent = "Store prices are being checked before secure checkout.";
+  } else if (!currentUser) {
+    checkoutNote.textContent = "Sign in or create an account before checkout.";
+  } else if (!currentUser.email_confirmed_at) {
+    checkoutNote.textContent = "Confirm your account email before checkout.";
   } else if (stockBlocked) {
     checkoutNote.textContent = "One or more selected items are currently unavailable.";
   } else {
@@ -354,10 +358,8 @@ function setCheckoutDetailsFromProfile() {
   const metadata = currentUser?.user_metadata || {};
   const profile = customerProfile || {};
   document.querySelector("#checkout-name").value = profile.full_name || metadata.full_name || "";
-  document.querySelector("#checkout-email").value = currentUser?.email || document.querySelector("#checkout-email").value || "";
-  document.querySelector("#checkout-account-email").textContent = currentUser?.email
-    ? currentUser.email
-    : "Guest checkout - no account required";
+  document.querySelector("#checkout-email").value = currentUser?.email || "";
+  document.querySelector("#checkout-account-email").textContent = currentUser?.email || "";
   document.querySelector("#checkout-phone").value = profile.phone || metadata.phone || "";
   document.querySelector("#checkout-city").value = profile.delivery_city || "";
   document.querySelector("#checkout-address").value = profile.delivery_address || "";
@@ -453,6 +455,7 @@ async function invokeAuthenticatedFunction(name, body) {
   if (!supabase) throw new Error("Secure checkout is not configured.");
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) throw new Error(`Could not read the account session: ${sessionError.message}`);
+  if (!session) throw new Error("Sign in to your account before continuing.");
   let response;
   try {
     response = await fetch(`${supabaseUrl}/functions/v1/${name}`, {
@@ -460,7 +463,7 @@ async function invokeAuthenticatedFunction(name, body) {
       headers: {
         "Content-Type": "application/json",
         apikey: supabaseAnonKey,
-        ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        Authorization: `Bearer ${session.access_token}`,
       },
       body: JSON.stringify(body),
     });
@@ -555,6 +558,19 @@ async function updateRecoveredPassword(password) {
 }
 
 async function openCheckout() {
+  if (!currentUser) {
+    checkoutRequested = true;
+    setAuthMode("login");
+    if (!accountDialog.open) accountDialog.showModal();
+    setAuthMessage("Sign in or create an account before checkout.");
+    return;
+  }
+  if (!currentUser.email_confirmed_at) {
+    checkoutRequested = true;
+    if (!accountDialog.open) accountDialog.showModal();
+    profileMessage.textContent = "Confirm your account email before checkout.";
+    return;
+  }
   if (!cartDrawer.open) cartDrawer.showModal();
   checkoutForm.classList.remove("is-hidden");
   setCheckoutDetailsFromProfile();
@@ -787,6 +803,15 @@ async function handlePaymentReturn() {
     }
     return;
   }
+  if (!currentUser) {
+    setAuthMode("login");
+    if (!accountDialog.open) accountDialog.showModal();
+    setAuthMessage("Sign in to your account to verify and view your payment.");
+    if (isPaymentSuccessRoute) {
+      paymentSuccessContent.innerHTML = '<div class="payment-result-message"><p class="eyebrow">PAYMENT RECEIPT</p><h1>Sign in to verify your payment</h1><p>Your receipt will appear here after we confirm the transaction.</p></div>';
+    }
+    return;
+  }
   const expectedReference = sessionStorage.getItem("culture-payment-reference");
   if (expectedReference && expectedReference !== reference) {
     const message = "The payment reference does not match this checkout. Contact us before retrying.";
@@ -883,6 +908,11 @@ document.querySelector("#checkout-back").addEventListener("click", () => {
 checkoutForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!checkoutForm.reportValidity() || !cart.length || paymentBusy || !databasePricesLoaded) return;
+  if (!currentUser || !currentUser.email_confirmed_at) {
+    checkoutForm.classList.add("is-hidden");
+    await openCheckout();
+    return;
+  }
   paymentBusy = true;
   checkoutSubmit.disabled = true;
   checkoutSubmit.textContent = "Preparing secure payment…";

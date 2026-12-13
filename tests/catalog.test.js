@@ -52,9 +52,13 @@ test("the Supabase catalogue matches the storefront IDs, names, categories and p
   }
 });
 
-test("guest checkout and inventory protections are present", () => {
+test("checkout requires an authenticated customer and protects inventory", () => {
   const checkout = readFileSync(
     path.join(root, "supabase/functions/create-flutterwave-link/index.ts"),
+    "utf8",
+  );
+  const verification = readFileSync(
+    path.join(root, "supabase/functions/verify-payment/index.ts"),
     "utf8",
   );
   const migration = readFileSync(
@@ -63,14 +67,19 @@ test("guest checkout and inventory protections are present", () => {
   );
   const main = readFileSync(path.join(root, "src/main.js"), "utf8");
 
-  assert.match(checkout, /customer_email: customer\.email\.trim\(\)/);
-  assert.match(checkout, /user_id: userId/);
+  assert.match(checkout, /authenticateRequest\(request\)/);
+  assert.match(checkout, /user_id: user\.id/);
+  assert.match(checkout, /customer_email: user\.email/);
   assert.match(checkout, /stock_quantity !== null/);
+  assert.match(verification, /authenticateRequest\(request\)/);
+  assert.match(verification, /\.eq\("user_id", user\.id\)/);
   assert.match(migration, /add column if not exists stock_quantity integer/);
   assert.match(migration, /orders_flutterwave_transaction_id_key/);
+  assert.match(main, /if \(!currentUser\) \{\s*checkoutRequested = true;\s*setAuthMode\("login"\)/);
+  assert.match(main, /Sign in or create an account before checkout/);
   assert.match(main, /Add to cart/);
   assert.match(main, /openWhatsAppReceipt/);
   assert.match(main, /if \(!whatsappAlreadyOpened\) \{\s*openWhatsAppReceipt\(result\);/);
   assert.match(main, /Please confirm the delivery arrangements and expected delivery date/);
-  assert.doesNotMatch(main, /Sign in or create an account to continue checkout/);
+  assert.doesNotMatch(main, /Guest checkout - no account required/);
 });

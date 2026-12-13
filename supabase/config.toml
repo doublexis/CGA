@@ -1,8 +1,8 @@
 [functions.create-flutterwave-link]
-verify_jwt = false
+verify_jwt = true
 
 [functions.verify-payment]
-verify_jwt = false
+verify_jwt = true
 
 [functions.flutterwave-webhook]
 verify_jwt = false

@@ -1,17 +1,15 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsPreflight, jsonResponse } from "../_shared/auth.ts";
+import { authenticateRequest, corsPreflight, jsonResponse } from "../_shared/auth.ts";
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return corsPreflight();
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
   try {
+    const identity = await authenticateRequest(request);
+    if ("response" in identity) return identity.response;
+
     const flutterwaveSecret = Deno.env.get("FLW_SECRET_KEY");
     if (!flutterwaveSecret) throw new Error("Payment verification is not configured. Contact the store.");
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!supabaseUrl || !anonKey || !serviceRoleKey) throw new Error("Payment verification is not configured.");
 
     const body = await request.json();
     const transactionId = String(body.transactionId || "");
@@ -20,24 +18,13 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "The payment reference is invalid." }, 400);
     }
 
-    const serviceClient = createClient(supabaseUrl, serviceRoleKey);
-    let userId: string | null = null;
-    const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
-    if (token) {
-      const authClient = createClient(supabaseUrl, anonKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-      const { data, error } = await authClient.auth.getUser(token);
-      if (error || !data.user) return jsonResponse({ error: "Your session has expired. Sign in again or use the payment reference." }, 401);
-      userId = data.user.id;
-    }
-
-    let orderQuery = serviceClient
+    const { user, serviceClient } = identity;
+    const { data: order, error: orderError } = await serviceClient
       .from("orders")
       .select("id,reference,status,amount,currency,items,customer_name,customer_email,customer_phone,delivery_city,delivery_address,delivery_note,checkout_intent_id,created_at,user_id")
-      .eq("reference", reference);
-    if (userId) orderQuery = orderQuery.or(`user_id.eq.${userId},user_id.is.null`);
-    const { data: order, error: orderError } = await orderQuery.maybeSingle();
+      .eq("reference", reference)
+      .eq("user_id", user.id)
+      .maybeSingle();
     if (orderError) throw new Error("Could not find the order.");
     if (!order) return jsonResponse({ error: "No order matches this account and payment reference." }, 404);
     if (order.status !== "pending" && order.status !== "paid") {
